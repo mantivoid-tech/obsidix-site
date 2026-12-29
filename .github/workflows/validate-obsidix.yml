@@ -1,0 +1,46 @@
+name: Validate Obsidix release
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Obsidix-v*-site.zip'
+      - '.github/workflows/validate-obsidix.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract latest source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=$(ls Obsidix-v*-site.zip | sort -V | tail -n 1)
+          echo "Checking $archive"
+          unzip -t "$archive"
+          mkdir -p dist
+          unzip -q "$archive" -d dist
+      - name: Validate release
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f dist/index.html
+          test -f dist/winter-index.html
+          test -d dist/assets
+          test -f dist/shop.html
+          test -f dist/winter-shop.html
+          node --check dist/app.js
+          node --check dist/winter-app.js
+          if command -v php >/dev/null; then
+            php -l dist/news-feed.php
+            php -l dist/reactions.php
+          fi
+      - name: Save validated website
+        uses: actions/upload-artifact@v4
+        with:
+          name: obsidix-validated-site
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
